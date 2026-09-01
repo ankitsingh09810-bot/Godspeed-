@@ -5,11 +5,11 @@ import os
 import telebot
 from telebot import types
 from instagrapi import Client
-from instagrapi.exceptions import ChallengeRequired, BadPassword
+from instagrapi.exceptions import ChallengeRequired
 
 # ======================== CONFIG ========================
 BOT_TOKEN = os.environ.get("BOT_TOKEN") or "8414369934:AAEsl9sJVMNxThhwf4I1VcLim_ExisphdAQ"
-ADMIN_ID = 6837248644  # Tera actual Admin ID yahan set kar diya hai
+ADMIN_ID = 6837248644
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
 user_data = {}
@@ -260,33 +260,51 @@ def process_thread_flow(message):
             "┌─────────────────────────┐\n"
             "🔗 <b>THREAD ID EXTRACTOR</b>\n"
             "└─────────────────────────┘\n\n"
-            "👉 Now, send the Instagram <b>Group Chat / Direct Link</b>:"
+            "👉 Now, send the Instagram <b>Thread ID directly</b> (or inbox chat ID):"
         )
         bot.edit_message_text(text, chat_id, msg_id, reply_markup=markup, parse_mode="HTML")
         bot.register_next_step_handler_by_chat_id(chat_id, process_thread_flow)
 
     elif step == "thread_url":
         session_id = user_data[chat_id].get("session_id")
-        group_link = message.text.strip()
+        thread_input = message.text.strip()
         
         loading_text = (
             "┌─────────────────────────┐\n"
             "⏳ <b>FETCHING DATA...</b>\n"
             "└─────────────────────────┘\n\n"
-            "Connecting with session to extract Thread ID..."
+            "Connecting with session to fetch direct threads..."
         )
         bot.edit_message_text(loading_text, chat_id, msg_id, parse_mode="HTML")
         
         cl = Client()
         try:
             cl.login_by_sessionid(session_id)
-            thread = cl.direct_thread_by_url(group_link)
-            result = (
-                "┌─────────────────────────┐\n"
-                "✅ <b>THREAD ID FOUND</b>\n"
-                "└─────────────────────────┘\n\n"
-                f"<b>Thread ID:</b>\n<code>{thread.id}</code>"
-            )
+            # Fetch last direct threads to display/verify connection
+            threads = cl.direct_threads(amount=10)
+            thread_found = None
+            
+            for t in threads:
+                if thread_input in str(t.id) or thread_input in str(t.title):
+                    thread_found = t.id
+                    break
+            
+            if thread_found:
+                result = (
+                    "┌─────────────────────────┐\n"
+                    "✅ <b>THREAD FOUND</b>\n"
+                    "└─────────────────────────┘\n\n"
+                    f"<b>Thread ID:</b>\n<code>{thread_found}</code>"
+                )
+            else:
+                # Agar direct match na ho toh recent threads ki list dikha do taki user select kar sake
+                t_list = "\n".join([f"• <b>{t.title or 'Chat'}</b>: <code>{t.id}</code>" for t in threads[:5]])
+                result = (
+                    "┌─────────────────────────┐\n"
+                    "📋 <b>RECENT THREADS</b>\n"
+                    "└─────────────────────────┘\n\n"
+                    f"{t_list if t_list else 'No recent threads found.'}"
+                )
         except Exception as e:
             print(f"[ERROR - THREAD ID]: {str(e)}")
             result = (
