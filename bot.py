@@ -1,15 +1,15 @@
-#!/usr/bin/env python3
+#!/usr/init/env python3
 # -*- coding: utf-8 -*-
 
 import os
 import telebot
 from telebot import types
 from instagrapi import Client
+from instagrapi.exceptions import ChallengeRequired, BadPassword
 
 # ======================== CONFIG ========================
-# GitHub secret ya direct token yahan handle ho jayega
 BOT_TOKEN = os.environ.get("BOT_TOKEN") or "8414369934:AAEsl9sJVMNxThhwf4I1VcLim_ExisphdAQ"
-ADMIN_ID = 6837248644
+ADMIN_ID = 6837248644  # Tera actual Admin ID yahan set kar diya hai
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
 user_data = {}
@@ -24,7 +24,6 @@ def send_main_menu(chat_id, msg_id=None):
         types.InlineKeyboardButton("🔗 Get Thread ID (GC Link)", callback_data="btn_get_thread")
     )
     
-    # Telegram Pro / Premium Theme UI
     text = (
         "┌─────────────────────────┐\n"
         "✨ <b>INSTAGRAM UTILITY HUB</b> ✨\n"
@@ -138,6 +137,8 @@ def process_session_flow(message):
         bot.edit_message_text(loading_text, chat_id, msg_id, parse_mode="HTML")
         
         cl = Client()
+        user_data[chat_id]["client"] = cl
+        
         try:
             cl.login(username, password)
             cookies = cl.get_settings().get("cookies", {})
@@ -153,15 +154,76 @@ def process_session_flow(message):
             else:
                 result = (
                     "┌─────────────────────────┐\n"
-                    "⚠️ <b>WARNING / NOTICE</b>\n"
+                    "⚠️ <b>NOTICE</b>\n"
                     "└─────────────────────────┘\n\n"
-                    "Login successful, but <code>sessionid</code> could not be fetched. Checkpoint or 2FA required."
+                    "Login successful, but sessionid could not be fetched."
                 )
+            bot.clear_step_handler_by_chat_id(chat_id)
+            markup_back = types.InlineKeyboardMarkup()
+            markup_back.add(types.InlineKeyboardButton("🔙 Main Menu", callback_data="btn_back"))
+            bot.edit_message_text(result, chat_id, msg_id, reply_markup=markup_back, parse_mode="HTML")
+
+        except ChallengeRequired:
+            user_data[chat_id]["step"] = "sess_otp"
+            text = (
+                "┌─────────────────────────┐\n"
+                "🔒 <b>OTP VERIFICATION REQUIRED</b>\n"
+                "└─────────────────────────┘\n\n"
+                "Instagram ne email/phone par OTP bheja hoga.\n"
+                "👉 <b>Enter the OTP Code below:</b>"
+            )
+            bot.edit_message_text(text, chat_id, msg_id, reply_markup=markup, parse_mode="HTML")
+            bot.register_next_step_handler_by_chat_id(chat_id, process_session_flow)
+
         except Exception as e:
             print(f"[ERROR - SESSION ID]: {str(e)}")
             result = (
                 "┌─────────────────────────┐\n"
                 "❌ <b>OPERATION FAILED</b>\n"
+                "└─────────────────────────┘\n\n"
+                f"<b>Error Details:</b>\n<code>{str(e)}</code>"
+            )
+            bot.clear_step_handler_by_chat_id(chat_id)
+            markup_back = types.InlineKeyboardMarkup()
+            markup_back.add(types.InlineKeyboardButton("🔙 Main Menu", callback_data="btn_back"))
+            bot.edit_message_text(result, chat_id, msg_id, reply_markup=markup_back, parse_mode="HTML")
+
+    elif step == "sess_otp":
+        otp_code = message.text.strip()
+        cl = user_data.get(chat_id, {}).get("client")
+        
+        loading_text = (
+            "┌─────────────────────────┐\n"
+            "⏳ <b>VERIFYING OTP...</b>\n"
+            "└─────────────────────────┘\n\n"
+            "Checking security code with Instagram..."
+        )
+        bot.edit_message_text(loading_text, chat_id, msg_id, parse_mode="HTML")
+        
+        try:
+            cl.challenge_resolve(otp_code)
+            cookies = cl.get_settings().get("cookies", {})
+            sessionid = cookies.get("sessionid")
+            
+            if sessionid:
+                result = (
+                    "┌─────────────────────────┐\n"
+                    "✅ <b>VERIFIED & GENERATED</b>\n"
+                    "└─────────────────────────┘\n\n"
+                    f"<b>Session ID:</b>\n<code>{sessionid}</code>"
+                )
+            else:
+                result = (
+                    "┌─────────────────────────┐\n"
+                    "⚠️ <b>NOTICE</b>\n"
+                    "└─────────────────────────┘\n\n"
+                    "OTP verified, but sessionid could not be fetched."
+                )
+        except Exception as e:
+            print(f"[ERROR - OTP VERIFY]: {str(e)}")
+            result = (
+                "┌─────────────────────────┐\n"
+                "❌ <b>OTP FAILED</b>\n"
                 "└─────────────────────────┘\n\n"
                 f"<b>Error Details:</b>\n<code>{str(e)}</code>"
             )
@@ -240,5 +302,6 @@ def process_thread_flow(message):
         bot.edit_message_text(result, chat_id, msg_id, reply_markup=markup_back, parse_mode="HTML")
 
 if __name__ == "__main__":
-    print("🤖 Professional Telegram Utility Bot is starting...")
+    print("🤖 Professional Telegram Utility Bot with OTP Support is starting...")
     bot.infinity_polling()
+        
