@@ -9,7 +9,7 @@ from instagrapi import Client
 # ======================== CONFIG ========================
 # GitHub secret ya direct token yahan handle ho jayega
 BOT_TOKEN = os.environ.get("BOT_TOKEN") or "8414369934:AAEsl9sJVMNxThhwf4I1VcLim_ExisphdAQ"
-ADMIN_ID = 8547639145
+ADMIN_ID = 6837248644
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
 user_data = {}
