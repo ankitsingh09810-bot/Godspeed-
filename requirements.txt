@@ -1,2 +1,3 @@
-pyTelegramBotAPI
-instagrapi
+python-telegram-bot>=21.0
+psutil
+igrapiweb
